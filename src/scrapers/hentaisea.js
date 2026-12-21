@@ -11,10 +11,30 @@ const httpClient = require('../utils/httpClient');
 
 class HentaiSeaScraper extends BaseScraper {
   constructor() {
-    super('HentaiSea');
-    this.baseUrl = 'https://hentaisea.com';
-    this.prefix = 'hse-';
-  }
+      resolveMediaUrl(rawUrl, baseUrl) {
+        if (!rawUrl || typeof rawUrl !== 'string') return null;
+    
+        try {
+          const cleaned = rawUrl.trim()
+            .replace(/&amp;/g, '&')
+            .replace(/\\\//g, '/');
+    
+          const resolved = new URL(cleaned, baseUrl || this.baseUrl);
+    
+          if (!['http:', 'https:'].includes(resolved.protocol)) {
+            return null;
+          }
+    
+          return resolved.href;
+        } catch (error) {
+          logger.debug(`[HentaiSea] Could not resolve media URL: ${rawUrl}`);
+          return null;
+        }
+      }
+        super('HentaiSea');
+        this.baseUrl = 'https://hentaisea.com';
+        this.prefix = 'hse-';
+      }
 
   /**
    * Get catalog by genre wrapper
@@ -1025,11 +1045,20 @@ class HentaiSeaScraper extends BaseScraper {
       
       for (const pattern of videoUrlPatterns) {
         let match;
+
         while ((match = pattern.exec(html)) !== null) {
-          const videoUrl = match[1];
-          if (videoUrl && !videoUrl.includes('thumbnail') && !videoUrl.includes('poster')) {
+          const videoUrl = this.resolveMediaUrl(match[1], url);
+
+          if (
+            videoUrl &&
+            !videoUrl.includes('thumbnail') &&
+            !videoUrl.includes('poster')
+          ) {
             const isDuplicate = streams.some(s => s.url === videoUrl);
+
             if (!isDuplicate) {
+              logger.info(`[HentaiSea] Found inline stream: ${videoUrl}`);
+
               streams.push({
                 url: videoUrl,
                 title: `HentaiSea ${videoUrl.includes('.m3u8') ? 'HLS' : 'MP4'}`,
@@ -1064,51 +1093,60 @@ class HentaiSeaScraper extends BaseScraper {
   /**
    * Extract direct stream URL from an embed URL
    */
-  async extractStreamFromEmbed(embedUrl) {
-    try {
-      // Resolve relative, protocol-relative, and absolute URLs
-      embedUrl = new URL(embedUrl, this.baseUrl).href;
+    async extractStreamFromEmbed(embedUrl) {
+      try {
+        // Resolve the embed URL first.
+        embedUrl = new URL(embedUrl, this.baseUrl).href;
   
-      logger.debug(`[HentaiSea] Extracting from embed: ${embedUrl}`);
+        logger.debug(`[HentaiSea] Extracting from embed: ${embedUrl}`);
   
-      const response = await this.client.get(embedUrl, {
-        headers: {
-          'Referer': this.baseUrl
-        }
-      });
-      
-      const html = response.data;
-      
-      // Look for video URLs
-      const patterns = [
-        /file["']?\s*[:=]\s*["']([^"']+\.mp4[^"']*)/i,
-        /source["']?\s*[:=]\s*["']([^"']+\.mp4[^"']*)/i,
-        /src["']?\s*[:=]\s*["']([^"']+\.mp4[^"']*)/i,
-        /file["']?\s*[:=]\s*["']([^"']+\.m3u8[^"']*)/i,
-        /["'](https?:\/\/[^"']*\.mp4[^"']*)/i,
-        /["'](https?:\/\/[^"']*\.m3u8[^"']*)/i
-      ];
-      
-      for (const pattern of patterns) {
-        const match = html.match(pattern);
-        if (match && match[1]) {
-          const videoUrl = match[1];
-          if (!videoUrl.includes('thumbnail') && !videoUrl.includes('poster')) {
-            return {
-              url: videoUrl,
-              title: `HentaiSea ${videoUrl.includes('.m3u8') ? 'HLS' : 'MP4'}`,
-              name: this.name
-            };
+        const response = await this.client.get(embedUrl, {
+          headers: {
+            'Referer': this.baseUrl
+          }
+        });
+  
+        const html = response.data;
+  
+        const patterns = [
+          /file["']?\s*[:=]\s*["']([^"']+\.mp4[^"']*)/i,
+          /source["']?\s*[:=]\s*["']([^"']+\.mp4[^"']*)/i,
+          /src["']?\s*[:=]\s*["']([^"']+\.mp4[^"']*)/i,
+          /file["']?\s*[:=]\s*["']([^"']+\.m3u8[^"']*)/i,
+          /["'](https?:\/\/[^"']*\.mp4[^"']*)/i,
+          /["'](https?:\/\/[^"']*\.m3u8[^"']*)/i,
+          /["'](\/[^"']+\.mp4[^"']*)/i,
+          /["'](\/[^"']+\.m3u8[^"']*)/i
+        ];
+  
+        for (const pattern of patterns) {
+          const match = html.match(pattern);
+  
+          if (match && match[1]) {
+            const videoUrl = this.resolveMediaUrl(match[1], embedUrl);
+  
+            if (
+              videoUrl &&
+              !videoUrl.includes('thumbnail') &&
+              !videoUrl.includes('poster')
+            ) {
+              logger.info(`[HentaiSea] Resolved embed stream URL: ${videoUrl}`);
+  
+              return {
+                url: videoUrl,
+                title: `HentaiSea ${videoUrl.includes('.m3u8') ? 'HLS' : 'MP4'}`,
+                name: this.name
+              };
+            }
           }
         }
+  
+        return null;
+      } catch (error) {
+        logger.debug(`[HentaiSea] Embed extraction failed: ${error.message}`);
+        return null;
       }
-      
-      return null;
-    } catch (error) {
-      logger.debug(`[HentaiSea] Embed extraction failed: ${error.message}`);
-      return null;
     }
-  }
 
   /**
    * Get available genres
