@@ -11,30 +11,31 @@ const httpClient = require('../utils/httpClient');
 
 class HentaiSeaScraper extends BaseScraper {
   constructor() {
-      resolveMediaUrl(rawUrl, baseUrl) {
-        if (!rawUrl || typeof rawUrl !== 'string') return null;
-    
-        try {
-          const cleaned = rawUrl.trim()
-            .replace(/&amp;/g, '&')
-            .replace(/\\\//g, '/');
-    
-          const resolved = new URL(cleaned, baseUrl || this.baseUrl);
-    
-          if (!['http:', 'https:'].includes(resolved.protocol)) {
-            return null;
-          }
-    
-          return resolved.href;
-        } catch (error) {
-          logger.debug(`[HentaiSea] Could not resolve media URL: ${rawUrl}`);
-          return null;
-        }
-      }
         super('HentaiSea');
         this.baseUrl = 'https://hentaisea.com';
         this.prefix = 'hse-';
       }
+
+  resolveMediaUrl(rawUrl, baseUrl) {
+      if (!rawUrl || typeof rawUrl !== 'string') return null;
+  
+      try {
+        const cleaned = rawUrl.trim()
+          .replace(/&amp;/g, '&')
+          .replace(/\\\//g, '/');
+  
+        const resolved = new URL(cleaned, baseUrl || this.baseUrl);
+  
+        if (!['http:', 'https:'].includes(resolved.protocol)) {
+          return null;
+        }
+  
+        return resolved.href;
+      } catch (error) {
+        logger.debug(`[HentaiSea] Could not resolve media URL: ${rawUrl}`);
+        return null;
+      }
+    }
 
   /**
    * Get catalog by genre wrapper
