@@ -160,6 +160,10 @@ async function streamHandler(args) {
       const { slug } = parser.parseVideoId(id);
       const episodeMatch = id.match(/:1:(\d+)$/);
       const episodeNum = episodeMatch ? episodeMatch[1] : '1';
+
+      const hmm = getScraperLazy('hmm');
+      const hse = getScraperLazy('hse');
+      const htv = getScraperLazy('htv');
       
       logger.debug(`Extracting streams from all providers for: ${slug}`);
       
@@ -206,7 +210,7 @@ async function streamHandler(args) {
         try {
           // Pass a standard slug format - HentaiTV's getStreams will find the real slug internally
           const standardSlug = `${baseSlug}-episode-${epNum}`;
-          const streams = await hentaitvScraper.getStreams(standardSlug);
+          const streams = await htv.getStreams(standardSlug);
           if (streams && streams.length > 0) {
             logger.debug(`[HentaiTV] Found ${streams.length} streams`);
             return streams.map(s => ({ ...s, provider: 'HentaiTV' }));
@@ -237,12 +241,12 @@ async function streamHandler(args) {
       
       const [hmmResult, hseResult, htvResult] = await Promise.allSettled([
         withTimeout(
-          tryProviderWithVariations(hentaimamaScraper, 'HentaiMama', slugVariations),
+          tryProviderWithVariations(hmm, 'HentaiMama', slugVariations),
           PROVIDER_TIMEOUT,
           'HentaiMama'
         ),
         withTimeout(
-          tryProviderWithVariations(hentaiseaScraper, 'HentaiSea', slugVariations),
+          tryProviderWithVariations(hse, 'HentaiSea', slugVariations),
           PROVIDER_TIMEOUT,
           'HentaiSea'
         ),
@@ -311,7 +315,7 @@ async function streamHandler(args) {
           for (const term of searchTerms) {
             if (foundViaSearch) break;
             
-            const searchResults = await hentaiseaScraper.search(term);
+            const searchResults = await hse.search(term);
             
             // For single-word searches (like "rance"), be more strict about matching
             // Filter by title having the exact word at the start
@@ -335,7 +339,7 @@ async function streamHandler(args) {
               const epSlug = `${resultSlug}-episode-${episodeNum}`;
               
               try {
-                const streams = await hentaiseaScraper.getStreams(epSlug);
+                const streams = await hse.getStreams(epSlug);
                 if (streams && streams.length > 0) {
                   const mappedStreams = streams.map(s => ({ ...s, provider: 'HentaiSea' }));
                   allStreams.push(...mappedStreams);
@@ -376,7 +380,7 @@ async function streamHandler(args) {
                   if (linkMatch) {
                     const epSlug = linkMatch[1];
                     try {
-                      const streams = await hentaitvScraper.getStreams(epSlug);
+                      const streams = await htv.getStreams(epSlug);
                       if (streams && streams.length > 0) {
                         const mappedStreams = streams.map(s => ({ ...s, provider: 'HentaiTV' }));
                         allStreams.push(...mappedStreams);
