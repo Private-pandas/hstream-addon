@@ -9,7 +9,7 @@
 const catalogHandler = require('./handlers/catalog');
 const metaHandler = require('./handlers/meta');
 // Use Cloudflare Workers-based stream handler (lightweight, scalable)
-const streamHandler = require('./handlers/stream-workers');
+const streamHandler = require('./handlers/stream');
 const { getManifest } = require('./manifest');
 const logger = require('../utils/logger');
 
