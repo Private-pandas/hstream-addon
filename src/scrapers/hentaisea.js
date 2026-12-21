@@ -990,12 +990,19 @@ class HentaiSeaScraper extends BaseScraper {
       $('source[src*=".mp4"], source[src*=".m3u8"]').each((i, el) => {
         const src = $(el).attr('src');
         const type = $(el).attr('type') || 'video/mp4';
+      
         if (src) {
-          streams.push({
-            url: src,
-            title: `HentaiSea ${type.includes('m3u8') ? 'HLS' : 'MP4'}`,
-            name: this.name
-          });
+          try {
+            const absoluteUrl = new URL(src, url).href;
+      
+            streams.push({
+              url: absoluteUrl,
+              title: `HentaiSea ${type.includes('m3u8') ? 'HLS' : 'MP4'}`,
+              name: this.name
+            });
+          } catch (err) {
+            logger.warn(`[HentaiSea] Invalid video URL: ${src}`);
+          }
         }
       });
       
@@ -1059,17 +1066,11 @@ class HentaiSeaScraper extends BaseScraper {
    */
   async extractStreamFromEmbed(embedUrl) {
     try {
-      // Make sure we have a full URL
-      if (!embedUrl.startsWith('http')) {
-        if (embedUrl.startsWith('//')) {
-          embedUrl = 'https:' + embedUrl;
-        } else {
-          embedUrl = this.baseUrl + embedUrl;
-        }
-      }
-      
+      // Resolve relative, protocol-relative, and absolute URLs
+      embedUrl = new URL(embedUrl, this.baseUrl).href;
+  
       logger.debug(`[HentaiSea] Extracting from embed: ${embedUrl}`);
-      
+  
       const response = await this.client.get(embedUrl, {
         headers: {
           'Referer': this.baseUrl
