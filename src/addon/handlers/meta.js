@@ -74,16 +74,16 @@ async function metaHandler(args) {
     // Try scraping for metadata not in database
     try {
       // Determine which scraper to use based on ID prefix
-      let scraper = hentaimamaScraper; // Default
+      let scraper = getScraperLazy('hmm'); // Default
       
       if (id.startsWith('hmm-') || id.startsWith('hentaimama-')) {
-        scraper = hentaimamaScraper;
+        scraper = getScraperLazy('hmm');
       } else if (id.startsWith('hse-') || id.startsWith('hentaisea-')) {
-        scraper = hentaiseaScraper;
+        scraper = getScraperLazy('hse');
       } else if (id.startsWith('htv-') || id.startsWith('hentaitv-')) {
-        scraper = hentaitvScraper;
+        scraper = getScraperLazy('htv');
       } else if (id.startsWith('os-') || id.startsWith('oppaistream-')) {
-        scraper = oppaiStreamScraper;
+        scraper = getScraperLazy('os');
       }
       
       logger.debug(`Scraping metadata for ${id} (not in database or incomplete)`);
